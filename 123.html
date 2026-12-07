@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Крестики-нолики</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #1e1e2f;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        h1 {
+            margin-bottom: 20px;
+            font-size: 2rem;
+            text-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+        .status {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            height: 40px; /* Чтобы верстка не прыгала */
+            font-weight: bold;
+            color: #4ade80;
+        }
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+        .cell {
+            background: #2a2a3d;
+            border-radius: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 4rem;
+            font-weight: bold;
+            cursor: pointer;
+            user-select: none;
+            transition: 0.2s;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .cell:hover {
+            background: #3a3a55;
+            transform: scale(1.05);
+        }
+        /* Цвета для X и O */
+        .cell.X { color: #60a5fa; } /* Синий */
+        .cell.O { color: #f472b6; } /* Розовый */
+        
+        /* Если клетка занята — курсор обычный и нет увеличения */
+        .cell.taken {
+            cursor: default;
+            transform: none !important;
+        }
+
+        /* Подсветка победной линии */
+        .cell.win {
+            background: #4ade80;
+            color: #1e1e2f !important;
+            animation: pulse 0.5s infinite alternate;
+        }
+        @keyframes pulse {
+            from { transform: scale(1); box-shadow: 0 0 10px #4ade80; }
+            to { transform: scale(1.1); box-shadow: 0 0 20px #4ade80; }
+        }
+
+        button {
+            padding: 12px 30px;
+            font-size: 1.1rem;
+            border: none;
+            border-radius: 10px;
+            background: #4a6cf7;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+            font-weight: bold;
+        }
+        button:hover { background: #3557e0; }
+    </style>
+</head>
+<body>
+    <h1>Крестики-нолики</h1>
+    <div class="status" id="status">Ход игрока: X</div>
+    
+    <div class="board" id="board">
+        <!-- Клетки создаются через JavaScript -->
+    </div>
+
+    <button onclick="resetGame()">Начать заново</button>
+
+    <script>
+        const boardElement = document.getElementById('board');
+        const statusElement = document.getElementById('status');
+        
+        let currentPlayer = 'X'; // Кто сейчас ходит
+        let gameActive = true;   // Идет ли игра
+        let gameState = ["", "", "", "", "", "", "", "", ""]; // Массив с состояниями 9 клеток
+
+        // Выигрышные комбинации (индексы клеток от 0 до 8)
+        const winningConditions = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8], // горизонтали
+            [0, 3, 6], [1, 4, 7], [2, 5, 8], // вертикали
+            [0, 4, 8], [2, 4, 6]             // диагонали
+        ];
+
+        // Функция для создания игрового поля
+        function initializeGame() {
+            boardElement.innerHTML = ''; // Очищаем поле
+            gameState = ["", "", "", "", "", "", "", "", ""];
+            gameActive = true;
+            currentPlayer = 'X';
+            statusElement.textContent = `Ход игрока: ${currentPlayer}`;
+            statusElement.style.color = '#4ade80'; // Зеленый цвет
+
+            for (let i = 0; i < 9; i++) {
+                const cell = document.createElement('div');
+                cell.classList.add('cell');
+                cell.setAttribute('data-index', i);
+                cell.addEventListener('click', handleCellClick);
+                boardElement.appendChild(cell);
+            }
+        }
+
+        // Обработка клика по клетке
+        function handleCellClick(event) {
+            const clickedCell = event.target;
+            const clickedCellIndex = parseInt(clickedCell.getAttribute('data-index'));
+
+            // Если клетка уже занята или игра окончена — ничего не делаем
+            if (gameState[clickedCellIndex] !== "" || !gameActive) {
+                return;
+            }
+
+            // Делаем ход
+            gameState[clickedCellIndex] = currentPlayer;
+            clickedCell.textContent = currentPlayer;
+            clickedCell.classList.add(currentPlayer, 'taken');
+
+            checkResult();
+        }
+
+        // Проверка результата игры
+        function checkResult() {
+            let roundWon = false;
+            let winningCombination = [];
+
+            // Проверяем все выигрышные комбинации
+            for (let i = 0; i < winningConditions.length; i++) {
+                const [a, b, c] = winningConditions[i];
+                
+                if (gameState[a] && gameState[a] === gameState[b] && gameState[a] === gameState[c]) {
+                    roundWon = true;
+                    winningCombination = [a, b, c];
+                    break;
+                }
+            }
+
+            if (roundWon) {
+                statusElement.textContent = `Победил игрок ${currentPlayer}! 🎉`;
+                statusElement.style.color = '#4ade80';
+                gameActive = false;
+                highlightWinningCells(winningCombination);
+                return;
+            }
+
+            // Проверка на ничью (если нет пустых клеток)
+            if (!gameState.includes("")) {
+                statusElement.textContent = "Ничья! 🤝";
+                statusElement.style.color = '#fbbf24'; // Желтый цвет
+                gameActive = false;
+                return;
+            }
+
+            // Если никто не победил — меняем игрока
+            currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+            statusElement.textContent = `Ход игрока: ${currentPlayer}`;
+            // Меняем цвет текста под цвет игрока
+            statusElement.style.color = currentPlayer === 'X' ? '#60a5fa' : '#f472b6';
+        }
+
+        // Подсветка выигрышной линии
+        function highlightWinningCells(indices) {
+            indices.forEach(index => {
+                const cell = document.querySelector(`[data-index="${index}"]`);
+                cell.classList.add('win');
+            });
+        }
+
+        // Сброс игры
+        function resetGame() {
+            initializeGame();
+        }
+
+        // Запуск игры при загрузке страницы
+        initializeGame();
+    </script>
+</body>
+</html>
